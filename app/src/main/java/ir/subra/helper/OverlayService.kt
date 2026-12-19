@@ -75,6 +75,7 @@ class OverlayService : Service() {
     private lateinit var statusText: TextView
     private lateinit var startBtn: Button
     private lateinit var minBtn: Button
+    private lateinit var sizeBtn: Button
     private val modeButtons = mutableMapOf<Int, Button>()
 
     private val pollRunnable = object : Runnable {
@@ -157,7 +158,6 @@ class OverlayService : Service() {
         val mp = mpm.getMediaProjection(resultCode, data) ?: return
         mediaProjection = mp
 
-        // Required on Android 14 (API 34+) before createVirtualDisplay
         mp.registerCallback(object : MediaProjection.Callback() {
             override fun onStop() {
                 handler.post {
@@ -185,17 +185,17 @@ class OverlayService : Service() {
     private fun makeSmallButton(text: String, bgHex: String, textHex: String = "#FFFFFF"): Button {
         return Button(this).apply {
             this.text = text
-            textSize = 11f
+            textSize = 9.5f
             setTextColor(Color.parseColor(textHex))
             isAllCaps = false
-            setPadding(dp(7), dp(3), dp(7), dp(3))
+            setPadding(dp(5), dp(2), dp(5), dp(2))
             minWidth = 0
             minimumWidth = 0
             minHeight = 0
             minimumHeight = 0
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bgHex))
-                cornerRadius = dp(6).toFloat()
+                cornerRadius = dp(5).toFloat()
             }
         }
     }
@@ -203,10 +203,10 @@ class OverlayService : Service() {
     private fun createFloatingOverlay() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             background = GradientDrawable().apply {
-                setColor(Color.argb(235, 24, 24, 37))
-                cornerRadius = dp(12).toFloat()
+                setColor(Color.argb(230, 24, 24, 37))
+                cornerRadius = dp(10).toFloat()
                 setStroke(dp(1), Color.parseColor("#45475A"))
             }
         }
@@ -215,14 +215,20 @@ class OverlayService : Service() {
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), dp(2), dp(4), dp(4))
+            setPadding(dp(2), dp(1), dp(2), dp(3))
         }
 
         val title = TextView(this).apply {
-            text = "دستیار سوبرا"
-            textSize = 12f
+            text = "سوبرا"
+            textSize = 10f
             setTextColor(Color.WHITE)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        sizeBtn = makeSmallButton("سایز", "#585B70").apply {
+            setOnClickListener {
+                gridView.compactMode = !gridView.compactMode
+            }
         }
 
         minBtn = makeSmallButton("جمع", "#45475A").apply {
@@ -234,14 +240,16 @@ class OverlayService : Service() {
         }
 
         header.addView(title)
+        header.addView(sizeBtn, LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(3) })
         header.addView(minBtn, LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginEnd = dp(4) })
+        ).apply { marginEnd = dp(3) })
         header.addView(closeBtn)
 
         root.addView(header)
 
-        // Collapsible content container
         contentContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -251,7 +259,7 @@ class OverlayService : Service() {
         val modeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(1), 0, dp(2))
         }
 
         for (mode in listOf(18, 24, 30)) {
@@ -262,8 +270,8 @@ class OverlayService : Service() {
             modeRow.addView(btn, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginStart = dp(3)
-                marginEnd = dp(3)
+                marginStart = dp(2)
+                marginEnd = dp(2)
             })
         }
         contentContainer.addView(modeRow)
@@ -272,7 +280,7 @@ class OverlayService : Service() {
         val ctrlRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(2), 0, dp(4))
+            setPadding(0, dp(1), 0, dp(2))
         }
 
         val areaBtn = makeSmallButton("کادر", "#2196F3").apply {
@@ -291,18 +299,18 @@ class OverlayService : Service() {
             ctrlRow.addView(b, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginStart = dp(3)
-                marginEnd = dp(3)
+                marginStart = dp(2)
+                marginEnd = dp(2)
             })
         }
         contentContainer.addView(ctrlRow)
 
         statusText = TextView(this).apply {
-            text = "اول «کادر» جدول را انتخاب کنید"
-            textSize = 10f
+            text = "«کادر» را تنظیم کنید"
+            textSize = 8.5f
             setTextColor(Color.parseColor("#A6ADC8"))
             gravity = Gravity.CENTER
-            setPadding(dp(2), 0, dp(2), dp(4))
+            setPadding(dp(2), 0, dp(2), dp(2))
         }
         contentContainer.addView(statusText)
 
@@ -319,11 +327,10 @@ class OverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(12)
-            y = dp(40)
+            x = dp(8)
+            y = dp(24)
         }
 
-        // Enable dragging by header
         var initX = 0
         var initY = 0
         var touchX = 0f
@@ -378,7 +385,7 @@ class OverlayService : Service() {
                 btn.setTextColor(Color.parseColor("#CDD6F4"))
             }
         }
-        statusText.text = "حالت $mode تایی | «کادر» را تنظیم کنید"
+        statusText.text = "حالت $mode تایی | «کادر» بزنید"
     }
 
     private fun openAreaSelector() {
@@ -391,16 +398,22 @@ class OverlayService : Service() {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        )
+        ).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
 
         val selector = AreaSelectorView(
             context = this,
             layoutSpec = GridLayouts.getLayout(currentMode),
+            initialRawRect = gridBox,
             onSelected = { rect ->
                 gridBox = rect
                 removeSelector()
                 overlayView?.visibility = View.VISIBLE
-                statusText.text = "کادر ثبت شد. وقتی کارت‌ها بسته‌اند «شروع» بزنید"
+                statusText.text = "کادر ثبت شد | «شروع» بزنید"
             },
             onCancel = {
                 removeSelector()
@@ -424,19 +437,19 @@ class OverlayService : Service() {
     private fun toggleMonitoring() {
         if (running) {
             stopMonitoring()
-            statusText.text = "پایش متوقف شد"
+            statusText.text = "متوقف شد"
             return
         }
 
         val box = gridBox
         if (box == null) {
-            Toast.makeText(this, "ابتدا دکمه «کادر» را بزنید و جدول را انتخاب کنید", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "ابتدا دکمه «کادر» را بزنید و جدول را تنظیم کنید", Toast.LENGTH_SHORT).show()
             return
         }
 
         val frame = captureScreenBitmap()
         if (frame == null) {
-            statusText.text = "دریافت تصویر ناموفق بود، دوباره «شروع» بزنید"
+            statusText.text = "دوباره «شروع» بزنید"
             return
         }
 
@@ -459,7 +472,7 @@ class OverlayService : Service() {
         running = true
         startBtn.text = "توقف"
         (startBtn.background as GradientDrawable).setColor(Color.parseColor("#E53935"))
-        statusText.text = "در حال پایش زنده..."
+        statusText.text = "در حال پایش..."
         handler.postDelayed(pollRunnable, POLL_INTERVAL_MS)
     }
 
@@ -478,7 +491,7 @@ class OverlayService : Service() {
         seenSignatures.clear()
         pendingSince.clear()
         colorIndex = 0
-        statusText.text = "پاک شد. شروع دست جدید «شروع» را بزنید"
+        statusText.text = "پاک شد | «شروع» بزنید"
     }
 
     private fun captureScreenBitmap(): Bitmap? {
@@ -562,7 +575,7 @@ class OverlayService : Service() {
 
     private fun registerCard(idx: Int, cellBmp: Bitmap, sig: CardSignature) {
         seenSignatures[idx] = sig
-        val thumb = Bitmap.createScaledBitmap(cellBmp, 72, 72, true)
+        val thumb = Bitmap.createScaledBitmap(cellBmp, 64, 64, true)
         if (thumb != cellBmp) cellBmp.recycle()
         gridView.thumbnails[idx] = thumb
 
