@@ -18,6 +18,13 @@ class FloatingGridView(context: Context) : View(context) {
             invalidate()
         }
 
+    var compactMode: Boolean = true
+        set(value) {
+            field = value
+            requestLayout()
+            invalidate()
+        }
+
     val thumbnails = mutableMapOf<Int, Bitmap>()
     val pairColors = mutableMapOf<Int, Int>()
 
@@ -31,7 +38,7 @@ class FloatingGridView(context: Context) : View(context) {
     private val closedStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#0288D1")
         style = Paint.Style.STROKE
-        strokeWidth = 2f * density
+        strokeWidth = 1.5f * density
     }
 
     private val openFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -41,24 +48,27 @@ class FloatingGridView(context: Context) : View(context) {
 
     private val pairBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 4f * density
+        strokeWidth = 3f * density
     }
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#E1F5FE")
-        textSize = 10f * density
+        textSize = 8f * density
         textAlign = Paint.Align.CENTER
     }
 
     private val cellPx: Float
-        get() = when (layoutSpec.mode) {
-            18 -> 40f * density
-            24 -> 36f * density
-            else -> 33f * density
+        get() {
+            val base = when (layoutSpec.mode) {
+                18 -> if (compactMode) 23f else 33f
+                24 -> if (compactMode) 21f else 30f
+                else -> if (compactMode) 19f else 27f
+            }
+            return base * density
         }
 
     private val gapPx: Float
-        get() = 4f * density
+        get() = (if (compactMode) 2.5f else 3.5f) * density
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = (layoutSpec.cols * cellPx + (layoutSpec.cols + 1) * gapPx).toInt()
@@ -70,7 +80,7 @@ class FloatingGridView(context: Context) : View(context) {
         super.onDraw(canvas)
         val cSize = cellPx
         val gap = gapPx
-        val radius = 6f * density
+        val radius = 4f * density
 
         for (cell in layoutSpec.cells) {
             val left = gap + cell.colPos * (cSize + gap)
@@ -80,7 +90,7 @@ class FloatingGridView(context: Context) : View(context) {
             val bmp = thumbnails[cell.index]
             if (bmp != null && !bmp.isRecycled) {
                 canvas.drawRoundRect(rect, radius, radius, openFillPaint)
-                val pad = (3f * density).toInt()
+                val pad = (2f * density).toInt()
                 val dst = Rect(
                     rect.left.toInt() + pad,
                     rect.top.toInt() + pad,
@@ -93,7 +103,7 @@ class FloatingGridView(context: Context) : View(context) {
                 canvas.drawText(
                     cell.index.toString(),
                     rect.centerX(),
-                    rect.centerY() + 3.5f * density,
+                    rect.centerY() + 3f * density,
                     textPaint
                 )
             }
