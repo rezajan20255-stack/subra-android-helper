@@ -40,8 +40,8 @@ class OverlayService : Service() {
         const val EXTRA_MODE = "mode"
         private const val CHANNEL_ID = "subra_helper_channel"
         private const val NOTIF_ID = 1001
-        private const val POLL_INTERVAL_MS = 170L
-        private const val ANIMATION_WAIT_MS = 280L
+        private const val POLL_INTERVAL_MS = 80L
+        private const val ANIMATION_WAIT_MS = 140L
         private const val MARGIN_RATIO = 0.20f
     }
 
@@ -49,6 +49,7 @@ class OverlayService : Service() {
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
+    private var lastScreenBitmap: Bitmap? = null
 
     private var screenWidth = 1080
     private var screenHeight = 1920
@@ -167,7 +168,7 @@ class OverlayService : Service() {
             }
         }, handler)
 
-        imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
+        imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 3)
         virtualDisplay = mp.createVirtualDisplay(
             "SubraHelperCapture",
             screenWidth,
@@ -211,7 +212,6 @@ class OverlayService : Service() {
             }
         }
 
-        // Top drag bar
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -255,7 +255,6 @@ class OverlayService : Service() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        // Mode row (18 / 24 / 30)
         val modeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -276,7 +275,6 @@ class OverlayService : Service() {
         }
         contentContainer.addView(modeRow)
 
-        // Controls row
         val ctrlRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -447,7 +445,7 @@ class OverlayService : Service() {
             return
         }
 
-        val frame = captureScreenBitmap()
+        val frame = captureOrLastBitmap()
         if (frame == null) {
             statusText.text = "دوباره «شروع» بزنید"
             return
@@ -467,12 +465,11 @@ class OverlayService : Service() {
                 crop.recycle()
             }
         }
-        frame.recycle()
 
         running = true
         startBtn.text = "توقف"
         (startBtn.background as GradientDrawable).setColor(Color.parseColor("#E53935"))
-        statusText.text = "در حال پایش..."
+        statusText.text = "در حال پایش سریع..."
         handler.postDelayed(pollRunnable, POLL_INTERVAL_MS)
     }
 
@@ -494,30 +491,34 @@ class OverlayService : Service() {
         statusText.text = "پاک شد | «شروع» بزنید"
     }
 
-    private fun captureScreenBitmap(): Bitmap? {
-        val reader = imageReader ?: return null
-        val image = reader.acquireLatestImage() ?: return null
-        return try {
-            val plane = image.planes[0]
-            val buffer = plane.buffer
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-            val rowPadding = rowStride - pixelStride * screenWidth
+    private fun captureOrLastBitmap(): Bitmap? {
+        val reader = imageReader ?: return lastScreenBitmap
+        val image = reader.acquireLatestImage()
+        if (image != null) {
+            try {
+                val plane = image.planes[0]
+                val buffer = plane.buffer
+                val pixelStride = plane.pixelStride
+                val rowStride = plane.rowStride
+                val rowPadding = rowStride - pixelStride * screenWidth
 
-            val full = Bitmap.createBitmap(
-                screenWidth + rowPadding / pixelStride,
-                screenHeight,
-                Bitmap.Config.ARGB_8888
-            )
-            full.copyPixelsFromBuffer(buffer)
-            val cropped = Bitmap.createBitmap(full, 0, 0, screenWidth, screenHeight)
-            if (cropped != full) full.recycle()
-            cropped
-        } catch (_: Exception) {
-            null
-        } finally {
-            image.close()
+                val full = Bitmap.createBitmap(
+                    screenWidth + rowPadding / pixelStride,
+                    screenHeight,
+                    Bitmap.Config.ARGB_8888
+                )
+                full.copyPixelsFromBuffer(buffer)
+                val cropped = Bitmap.createBitmap(full, 0, 0, screenWidth, screenHeight)
+                if (cropped != full) full.recycle()
+
+                lastScreenBitmap?.let { if (!it.isRecycled) it.recycle() }
+                lastScreenBitmap = cropped
+            } catch (_: Exception) {
+            } finally {
+                image.close()
+            }
         }
+        return lastScreenBitmap
     }
 
     private fun cropCell(screen: Bitmap, box: RectF, spec: GridLayoutSpec, cell: CellPos): Bitmap? {
@@ -537,7 +538,9 @@ class OverlayService : Service() {
 
     private fun processLatestFrame() {
         val box = gridBox ?: return
-        val frame = captureScreenBitmap() ?: return
+        val frame = captureOrLastBitmap() ?: return
+        if (frame.isRecycled) return
+
         val now = System.currentTimeMillis()
         val spec = GridLayouts.getLayout(currentMode)
         var changed = false
@@ -567,7 +570,6 @@ class OverlayService : Service() {
             }
         }
 
-        frame.recycle()
         if (changed) {
             gridView.invalidate()
         }
@@ -598,6 +600,8 @@ class OverlayService : Service() {
         imageReader = null
         mediaProjection?.stop()
         mediaProjection = null
+        lastScreenBitmap?.let { if (!it.isRecycled) it.recycle() }
+        lastScreenBitmap = null
     }
 
     override fun onDestroy() {
