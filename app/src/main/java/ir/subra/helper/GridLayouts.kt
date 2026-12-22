@@ -130,12 +130,12 @@ object GridLayouts {
     fun isCardOpened(curr: CardSignature, back: CardSignature): Boolean {
         val hDist = hammingDistance(curr.dHash, back.dHash)
         val cDist = colorDistance(curr, back)
-        return hDist >= 11 || cDist >= 75
+        return hDist >= 7 || cDist >= 45
     }
 
     fun isSamePair(a: CardSignature, b: CardSignature): Boolean {
         val hDist = hammingDistance(a.dHash, b.dHash)
         val cDist = colorDistance(a, b)
-        return (hDist <= 10 && cDist <= 65) || (hDist <= 7 && cDist <= 95)
+        return (hDist <= 11 && cDist <= 70) || (hDist <= 8 && cDist <= 105)
     }
 }
